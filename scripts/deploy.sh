@@ -22,6 +22,7 @@ rm = [f for f in glob.glob('out/og/*.jpg') if os.path.basename(f) not in used]
 for f in rm: os.remove(f)
 print(f'og 이미지: 사용 {len(used)}장 남김, 미사용 {len(rm)}장 제외')
 PYEOF
+python -I scripts/rss_posts.py out   # RSS = 블로그 글 최신 50편·본문 전체 (네이버 RSS 가이드, 2026-12-03)
 REMOTE=$(git remote get-url origin)
 cd out
 git init -q -b deploy && git add -A
