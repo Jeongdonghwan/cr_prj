@@ -45,6 +45,7 @@ def ops(proj, today):
         sp = json.load(open(os.path.join(proj, 'data', 'site-pages.json'), encoding='utf-8'))
         pages = sp if isinstance(sp, list) else next(v for v in sp.values() if isinstance(v, list))
         o['total_pages'] = len(pages)
+        o['launch'] = d.get('launch', '')   # 오픈일 — 대시보드가 '오픈 며칠째'로 쓴다
         launch, ev = dt.date.fromisoformat(d['launch']), d.get('everyDays')
         extra = {x['wave']: x['date'] for x in d.get('extra', [])}
         for w, n in Counter(p.get('wave', 1) for p in pages).items():
