@@ -11,7 +11,7 @@ export const dynamicParams = false;
 
 // 순차 오픈: lib/site.ts 의 OPEN_WAVE 이하 페이지만 생성
 export function generateStaticParams() {
-  return OPEN_PAGES.map((p) => ({ slug: p.slug }));
+  return OPEN_PAGES.slice(0, process.env.WEBBLOG ? 1 : undefined).map((p) => ({ slug: p.slug })); // WEBBLOG=1 빌드는 1쪽만(webblog_out.py 가 지움)
 }
 
 export function generateMetadata({ params }: { params: { slug: string } }): Metadata {

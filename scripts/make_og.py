@@ -56,7 +56,7 @@ def blog_posts():
     → [(slug, keyword 또는 title)]"""
     today = os.environ.get('BUILD_DATE') or datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date().isoformat()
     out = []
-    for f in sorted((ROOT / 'content' / 'blog').glob('*.md')):
+    for f in sorted((ROOT / 'content' / ('webblog' if __import__('os').environ.get('WEBBLOG') else 'blog')).glob('*.md')):
         if f.name.startswith('_'):
             continue
         raw = f.read_text(encoding='utf-8')

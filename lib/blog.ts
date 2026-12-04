@@ -7,7 +7,7 @@ import path from 'node:path';
 
 export const BUILD_DATE = process.env.BUILD_DATE || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
-const DIR = path.join(process.cwd(), 'content', 'blog');
+const DIR = path.join(process.cwd(), 'content', process.env.WEBBLOG ? 'webblog' : 'blog') /* WEBBLOG=1: 서브도메인 블로그(scripts/deploy_blog.sh) */;
 
 export interface Section { h: string; blocks: ({ p: string } | { list: string[] })[] }
 export interface Post {
