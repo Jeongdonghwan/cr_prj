@@ -22,6 +22,14 @@ def relink(html, main):
     return HREF.sub(lambda m: m.group(0) if m.group(1).startswith(KEEP) else f'href="{main}/{m.group(1)}"', html)
 
 
+A_POST = re.compile(r'<a\s[^>]*href="/blog/([^"/?#]+)/?"[^>]*>(.*?)</a>', re.S)
+
+
+def unpub(h, out):
+    """아직 공개 안 된 글(빌드에 없는 /blog/<slug>/)로 가는 링크는 글자만 남긴다 — 날짜 공개라 링크 대상이 며칠 뒤 열린다."""
+    return A_POST.sub(lambda m: m.group(0) if os.path.isdir(os.path.join(out, 'blog', urllib.parse.unquote(m.group(1)))) else m.group(2), h)
+
+
 def main(out, main_url, blog_url):
     from slim import slim, M_JS
     main_url, blog_url = main_url.rstrip('/'), blog_url.rstrip('/')
@@ -42,7 +50,7 @@ def main(out, main_url, blog_url):
             p = os.path.join(root, f)
             if f == 'index.txt': os.remove(p); continue
             if not f.endswith('.html'): continue
-            h = relink(slim(open(p, encoding='utf-8').read()), main_url)
+            h = relink(unpub(slim(open(p, encoding='utf-8').read()), out), main_url)
             if 'application/rss+xml' not in h[:h.find('</head>')]:   # 쪽마다 RSS 연결(페이지 alternates 가 레이아웃 것을 덮어쓰는 경우)
                 h = h.replace('</head>', f'<link rel="alternate" type="application/rss+xml" href="{blog_url}/rss.xml"/></head>', 1)
             open(p, 'w', encoding='utf-8', newline='\n').write(h)
@@ -50,7 +58,7 @@ def main(out, main_url, blog_url):
             if rel == 'about' and f == 'index.html': urls.append((blog_url + '/about/', '')); continue   # 업체 소개(웹블로그 '누가 썼는지')
             if rel.startswith('blog/') and f == 'index.html' and 'noindex' not in h[:h.find('</head>')]:
                 d = re.search(r'<time[^>]*dateTime="(\d{4}-\d\d-\d\d)', h, re.I)
-                urls.append((f'{blog_url}/{urllib.parse.quote(rel)}/', d.group(1) if d else ''))
+                urls.append((f'{blog_url}/{urllib.parse.quote(rel)}/', max(d.group(1), os.environ.get('BLOG_MODIFIED', '')) if d else ''))   # 제목·본문 고친 날(BLOG_MODIFIED)이 발행일보다 뒤면 그 날
     urls[0] = (urls[0][0], max((d for _, d in urls), default=''))
     if os.path.isfile(os.path.join(out, 'index.html')): urls.insert(0, (blog_url + '/', urls[0][1]))
     open(os.path.join(out, 'sitemap.xml'), 'w', encoding='utf-8', newline='\n').write(
