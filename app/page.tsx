@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { FLEET, openRegions, pagePath, pageEncodedPath } from '../lib/data';
-import { getPosts, postPath } from '../lib/blog';
+import { getPosts, postPath, postEncodedPath } from '../lib/blog';
 import { BRAND, shareMeta } from '../lib/site';
 import { faqJsonLd, itemListJsonLd } from '../lib/jsonld';
 import { Actions, IconArrow, JsonLd, SectionHead, Ticker, TonScale } from '../components/Common';
@@ -8,7 +8,12 @@ import type { Metadata } from 'next';
 
 const HOME_TITLE = `${BRAND} | 크레인 임대·대여·크레인 작업`;
 const HOME_DESC = '파주 차고지의 크레인 임대·작업 업체 파워크레인. 3.5톤 스카이차부터 100톤 크레인까지 보유, 경기북부·서울 서부·인천·부천 출동.';
-export const metadata: Metadata = { alternates: { canonical: '/', types: { 'application/rss+xml': '/rss.xml' } }, ...shareMeta('home', `${BRAND} 크레인 임대·작업`, { title: HOME_TITLE, description: HOME_DESC, url: '/' }) };
+// WEBBLOG=1(서브도메인 블로그) 빌드: 메인 첫 화면 + 바로 아래 최근 글. webblog_out.py 가 data-webblog-home 이 있는 index.html 만 남긴다
+const BH_TITLE = `${BRAND} 블로그 | 크레인 작업 안내`;
+const BH_DESC = `${BRAND}이 쓰는 크레인 작업 블로그입니다. 톤수 고르는 법, 작업 반경, 도로 점용, 신호수와 안전, 현장 준비를 정리합니다.`;
+export const metadata: Metadata = process.env.WEBBLOG
+  ? { title: BH_TITLE, description: BH_DESC, alternates: { canonical: '/', types: { 'application/rss+xml': '/rss.xml' } }, ...shareMeta('blog', `${BRAND} 블로그`, { title: BH_TITLE, description: BH_DESC, url: '/' }) }
+  : { alternates: { canonical: '/', types: { 'application/rss+xml': '/rss.xml' } }, ...shareMeta('home', `${BRAND} 크레인 임대·작업`, { title: HOME_TITLE, description: HOME_DESC, url: '/' }) };
 
 const FAQ = [
   { q: '어느 지역까지 가나요?', a: '김포·파주·일산을 중심으로 경기북부, 서울 서부, 인천·부천 현장을 다닙니다. 그 밖의 지역도 전화로 상담할 수 있습니다.' },
@@ -17,7 +22,48 @@ const FAQ = [
   { q: '견적은 어떻게 받나요?', a: '현장 주소와 작업 내용을 전화나 문자로 알려주시면 장비와 작업 시간을 정해 안내합니다. 제원 문의, 현장 답사 요청도 받습니다.' },
 ];
 
+function BlogHome() {
+  const posts = getPosts();
+  return (
+    <main data-webblog-home>
+      <JsonLd data={itemListJsonLd(posts.slice(0, 30).map((p) => ({ name: p.title, path: postEncodedPath(p) })))} />
+      <section className="hero hero-home">
+        <div className="hero-media" style={{ backgroundImage: 'url(/images/fleet-yard.webp)' }} />
+        <div className="wrap hero-body">
+          <p className="hero-label">CRANE RENTAL · BLOG</p>
+          <h1 className="hero-title"><span>{BRAND} 블로그,</span><span>크레인 작업 안내</span></h1>
+          <p className="hero-lead">크레인·카고크레인·스카이차 작업 전에 알아 둘 것을 정리합니다. 톤수 고르는 법, 작업 반경, 신호수와 안전을 다룹니다.</p>
+          <Actions dark />
+          <dl className="stats">
+            <div><dt>보유 장비</dt><dd><span data-count="12">12</span>종</dd></div>
+            <div><dt>최대 톤수</dt><dd><span data-count="100">100</span>t</dd></div>
+            <div><dt>출동 권역</dt><dd><span data-count="25">25</span>곳</dd></div>
+          </dl>
+        </div>
+      </section>
+      <div className="wrap content">
+        <section className="sec">
+          <SectionHead no="" title="최신 블로그" sub={`${posts.length}편 · 새 글이 위에 옵니다.`} />
+          <ul className="post-list">
+            {posts.slice(0, 20).map((p) => (
+              <li key={p.slug} data-reveal>
+                <Link href={postPath(p)}>
+                  <time dateTime={p.publishedAt}>{p.publishedAt}</time>
+                  <strong>{p.title}</strong>
+                  <span>{p.description}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p data-reveal><Link href="/blog/" className="more">전체 글 보기 <IconArrow /></Link></p>
+        </section>
+      </div>
+    </main>
+  );
+}
+
 export default function Home() {
+  if (process.env.WEBBLOG) return <BlogHome />;
   const areas = openRegions();
   const fleet = FLEET.filter((f) => f.id !== 'sky-5t');
   const regionNames = areas.flatMap((a) => a.regions.map((r) => r.region.kw));

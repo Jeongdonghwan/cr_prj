@@ -5,16 +5,16 @@
   python -I scripts/rss_posts.py out
 
 하는 일
-- 남김: blog/, _next/(CSS·글꼴), og/blog*.jpg, 이미지·파비콘 같은 정적 파일, 404. 지움: 키워드 페이지 폴더, 메인, 다른 og, llms.txt, RSC 조각(index.txt).
+- 남김: blog/, about/(업체 소개), _next/(CSS·글꼴), og/blog*.jpg, 이미지·파비콘 같은 정적 파일, 404. 지움: 키워드 페이지 폴더, 메인, 다른 og, llms.txt, RSC 조각(index.txt).
 - Next 실행 스크립트를 걷어 낸다(slim.py). 링크를 본 도메인으로 바꾸므로 Next 라우터가 남아 있으면 클릭이 블로그 도메인 안에서 돌아 404 가 난다.
 - 블로그·정적 파일이 아닌 안쪽 링크(href="/…")를 본 도메인 주소로 바꾼다 → 메뉴·본문 링크가 본 사이트로 간다.
 - sitemap.xml 을 블로그 목록 + 글(발행일 lastmod)로 다시 쓴다.
-서버: 루트(/)는 nginx 에서 /blog/ 로 301.
+서버: 루트(/)는 블로그 홈(app/page.tsx 의 WEBBLOG 분기)이 있으면 그것, 없으면 nginx 에서 /blog/ 로 301.
 """
-import os, re, shutil, sys, urllib.parse
+import html, os, re, shutil, sys, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-KEEP = ('blog/', '_next/', 'og/', 'img/', 'images/', 'photos/', 'fonts/', 'm.js', 'rss.xml', 'sitemap', 'robots.txt', 'favicon', 'icon', 'apple-icon', 'apple-touch-icon')
+KEEP = ('blog/', 'about/', '_next/', 'og/', 'img/', 'images/', 'photos/', 'fonts/', 'm.js', 'rss.xml', 'sitemap', 'robots.txt', 'favicon', 'icon', 'apple-icon', 'apple-touch-icon')
 HREF = re.compile(r'href="/(?!/)([^"]*)"')
 
 
@@ -29,7 +29,8 @@ def main(out, main_url, blog_url):
     for n in os.listdir(out):
         p = os.path.join(out, n)
         if os.path.isdir(p):
-            if n not in ('blog', '404') and os.path.exists(os.path.join(p, 'index.html')): shutil.rmtree(p)   # 키워드 페이지·허브
+            if n not in ('blog', '404', 'about') and os.path.exists(os.path.join(p, 'index.html')): shutil.rmtree(p)   # 키워드 페이지·허브
+        elif n == 'index.html' and 'data-webblog-home' in open(p, encoding='utf-8').read(): continue   # 블로그 홈(메인 첫 화면 + 최근 글)
         elif n in ('index.html', 'index.txt', 'llms.txt') or (n.startswith('sitemap') and n.endswith('.xml')): os.remove(p)
     og = os.path.join(out, 'og')
     for n in os.listdir(og) if os.path.isdir(og) else []:
@@ -42,15 +43,30 @@ def main(out, main_url, blog_url):
             if f == 'index.txt': os.remove(p); continue
             if not f.endswith('.html'): continue
             h = relink(slim(open(p, encoding='utf-8').read()), main_url)
+            if 'application/rss+xml' not in h[:h.find('</head>')]:   # 쪽마다 RSS 연결(페이지 alternates 가 레이아웃 것을 덮어쓰는 경우)
+                h = h.replace('</head>', f'<link rel="alternate" type="application/rss+xml" href="{blog_url}/rss.xml"/></head>', 1)
             open(p, 'w', encoding='utf-8', newline='\n').write(h)
             rel = os.path.relpath(root, out).replace(os.sep, '/')
+            if rel == 'about' and f == 'index.html': urls.append((blog_url + '/about/', '')); continue   # 업체 소개(웹블로그 '누가 썼는지')
             if rel.startswith('blog/') and f == 'index.html' and 'noindex' not in h[:h.find('</head>')]:
                 d = re.search(r'<time[^>]*dateTime="(\d{4}-\d\d-\d\d)', h, re.I)
                 urls.append((f'{blog_url}/{urllib.parse.quote(rel)}/', d.group(1) if d else ''))
     urls[0] = (urls[0][0], max((d for _, d in urls), default=''))
+    if os.path.isfile(os.path.join(out, 'index.html')): urls.insert(0, (blog_url + '/', urls[0][1]))
     open(os.path.join(out, 'sitemap.xml'), 'w', encoding='utf-8', newline='\n').write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + '\n'.join(f'<url><loc>{u}</loc>' + (f'<lastmod>{d}</lastmod>' if d else '') + '</url>' for u, d in urls) + '\n</urlset>\n')
+    # llms.txt — 블로그 소개 + 글 목록(site-launch 점검 항목)
+    items = []
+    for u, _ in urls:
+        if '/blog/' not in u or u.endswith('/blog/'): continue
+        f = os.path.join(out, *urllib.parse.unquote(u[len(blog_url) + 1:]).strip('/').split('/'), 'index.html')
+        t = re.search(r'<title>([^<]*)', open(f, encoding='utf-8').read()) if os.path.isfile(f) else None
+        items.append(f'- [{html.unescape(t.group(1)) if t else u}]({u})')
+    home = os.path.join(out, 'index.html')
+    hd = re.search(r'name="description" content="([^"]*)', open(home, encoding='utf-8').read()) if os.path.isfile(home) else None
+    head = f'# {blog_url}' + chr(10) * 2 + f'> {html.unescape(hd.group(1)) if hd else ""}' + chr(10) * 2 + f'본 사이트: {main_url}/' + chr(10) * 2 + '## 글' + chr(10)
+    open(os.path.join(out, 'llms.txt'), 'w', encoding='utf-8', newline=chr(10)).write(head + chr(10).join(items) + chr(10))
     # 대시보드용 .ops.json — 써 둔 글 수, 앞으로 나갈 날짜별 글 수, 아직 글로 안 쓴 키워드 수(data/webblog-queue.json 이 있을 때)
     import datetime, glob, json
     proj = os.path.dirname(os.path.abspath(out)); today = os.environ.get('BUILD_DATE') or (datetime.datetime.utcnow() + datetime.timedelta(hours=9)).date().isoformat()
@@ -65,7 +81,7 @@ def main(out, main_url, blog_url):
         done = {re.sub(r'[\s-]+', '', os.path.basename(f)[:-3]) for f in glob.glob(os.path.join(proj, 'content', 'webblog', '*.md'))}
         o['queue_left'] = sum(1 for x in json.load(open(qf, encoding='utf-8')) if not x.get('track', '').startswith('제외') and re.sub(r'\s+', '', x['keyword']) not in done)
     json.dump(o, open(os.path.join(out, '.ops.json'), 'w', encoding='utf-8'), ensure_ascii=False)
-    print(f'webblog_out: 글 {len(urls) - 1}편, 사이트맵 {len(urls)}개 주소, 본 도메인 링크 → {main_url}')
+    print(f'webblog_out: 글 {sum(1 for u, _ in urls if "/blog/" in u) - 1}편, 사이트맵 {len(urls)}개 주소, 본 도메인 링크 → {main_url}')
 
 
 def demo():
