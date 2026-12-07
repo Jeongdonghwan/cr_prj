@@ -9,8 +9,8 @@ import type { Metadata } from 'next';
 const HOME_TITLE = `${BRAND} | 크레인 임대·대여·크레인 작업`;
 const HOME_DESC = '파주 차고지의 크레인 임대·작업 업체 파워크레인. 3.5톤 스카이차부터 100톤 크레인까지 보유, 경기북부·서울 서부·인천·부천 출동.';
 // WEBBLOG=1(서브도메인 블로그) 빌드: 메인 첫 화면 + 바로 아래 최근 글. webblog_out.py 가 data-webblog-home 이 있는 index.html 만 남긴다
-const BH_TITLE = `${BRAND} 블로그 | 크레인 작업 안내`;
-const BH_DESC = `${BRAND}이 쓰는 크레인 작업 블로그입니다. 톤수 고르는 법, 작업 반경, 도로 점용, 신호수와 안전, 현장 준비를 정리합니다.`;
+const BH_TITLE = '인천·부천·김포·파주·일산 크레인·스카이차·카고크레인 | 파워크레인';
+const BH_DESC = '인천·부천·김포·파주·일산·의정부·양주·남양주 크레인·스카이차·카고크레인·25톤 크레인·크레인 임대·미니크레인. 기사 포함 임대, 파워크레인';
 export const metadata: Metadata = process.env.WEBBLOG
   ? { title: BH_TITLE, description: BH_DESC, alternates: { canonical: '/', types: { 'application/rss+xml': '/rss.xml' } }, ...shareMeta('blog', `${BRAND} 블로그`, { title: BH_TITLE, description: BH_DESC, url: '/' }) }
   : { alternates: { canonical: '/', types: { 'application/rss+xml': '/rss.xml' } }, ...shareMeta('home', `${BRAND} 크레인 임대·작업`, { title: HOME_TITLE, description: HOME_DESC, url: '/' }) };
@@ -43,7 +43,7 @@ function BlogHome() {
       </section>
       <div className="wrap content">
         <section className="sec">
-          <SectionHead no="" title="최신 블로그" sub={`${posts.length}편 · 새 글이 위에 옵니다.`} />
+          <SectionHead no="01" title="최신 블로그" sub={`${posts.length}편 · 새 글이 위에 옵니다.`} />
           <ul className="post-list">
             {posts.slice(0, 20).map((p) => (
               <li key={p.slug} data-reveal>
