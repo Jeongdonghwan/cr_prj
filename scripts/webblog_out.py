@@ -11,7 +11,7 @@
 - sitemap.xml 을 블로그 목록 + 글(발행일 lastmod)로 다시 쓴다.
 서버: 루트(/)는 블로그 홈(app/page.tsx 의 WEBBLOG 분기)이 있으면 그것, 없으면 nginx 에서 /blog/ 로 301.
 """
-import html, os, re, shutil, sys, urllib.parse
+import html, json, os, re, shutil, sys, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 KEEP = ('blog/', 'about/', '_next/', 'og/', 'img/', 'images/', 'photos/', 'fonts/', 'm.js', 'rss.xml', 'sitemap', 'robots.txt', 'favicon', 'icon', 'apple-icon', 'apple-touch-icon')
@@ -28,6 +28,20 @@ A_POST = re.compile(r'<a\s[^>]*href="/blog/([^"/?#]+)/?"[^>]*>(.*?)</a>', re.S)
 def unpub(h, out):
     """아직 공개 안 된 글(빌드에 없는 /blog/<slug>/)로 가는 링크는 글자만 남긴다 — 날짜 공개라 링크 대상이 며칠 뒤 열린다."""
     return A_POST.sub(lambda m: m.group(0) if os.path.isdir(os.path.join(out, 'blog', urllib.parse.unquote(m.group(1)))) else m.group(2), h)
+
+
+VERIFY = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'webblog-verify.json')
+def verify(h):
+    """블로그 주소용 소유확인(data/webblog-verify.json {"naver": "...", "google": "..."}) — 본 사이트 네이버 코드는 블로그 것으로 바꾸고, 구글은 더한다."""
+    if not os.path.isfile(VERIFY): return h
+    v = json.load(open(VERIFY, encoding='utf-8'))
+    if v.get('naver'):
+        tag = f'<meta name="naver-site-verification" content="{v["naver"]}"/>'
+        h, n = re.subn(r'<meta name="naver-site-verification" content="[^"]*"\s*/?>', tag, h)
+        if not n: h = h.replace('</head>', tag + '</head>', 1)
+    if v.get('google') and v['google'] not in h:
+        h = h.replace('</head>', f'<meta name="google-site-verification" content="{v["google"]}"/></head>', 1)
+    return h
 
 
 def main(out, main_url, blog_url):
@@ -50,7 +64,7 @@ def main(out, main_url, blog_url):
             p = os.path.join(root, f)
             if f == 'index.txt': os.remove(p); continue
             if not f.endswith('.html'): continue
-            h = relink(unpub(slim(open(p, encoding='utf-8').read()), out), main_url)
+            h = verify(relink(unpub(slim(open(p, encoding='utf-8').read()), out), main_url))
             if 'application/rss+xml' not in h[:h.find('</head>')]:   # 쪽마다 RSS 연결(페이지 alternates 가 레이아웃 것을 덮어쓰는 경우)
                 h = h.replace('</head>', f'<link rel="alternate" type="application/rss+xml" href="{blog_url}/rss.xml"/></head>', 1)
             open(p, 'w', encoding='utf-8', newline='\n').write(h)
